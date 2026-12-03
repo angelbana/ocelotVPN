@@ -29,6 +29,8 @@
 #include <QVariantMap>
 #include <QWaitCondition>
 
+class ConnectionCheck;
+class DnsCache;
 class QEventLoop;
 class QNetworkAccessManager;
 class QNetworkReply;
@@ -70,6 +72,10 @@ class VpnController : public QObject {
     Q_PROPERTY(double rxRate READ rxRate NOTIFY statsChanged)
     Q_PROPERTY(double txRate READ txRate NOTIFY statsChanged)
     Q_PROPERTY(QString uptime READ uptime NOTIFY statsChanged)
+    Q_PROPERTY(QString sessionExpiry READ sessionExpiry NOTIFY tunnelChanged)
+    Q_PROPERTY(QVariantList workLinks READ workLinks NOTIFY workLinksChanged)
+    Q_PROPERTY(QString connectionReport READ connectionReport NOTIFY connectionCheckChanged)
+    Q_PROPERTY(bool checkingConnection READ checkingConnection NOTIFY connectionCheckChanged)
 
     Q_PROPERTY(QString appVersion READ appVersion CONSTANT)
     // the version the release check compares against; appVersion also carries
@@ -285,6 +291,14 @@ public:
     // The languages on offer, as {value, label} pairs for the settings screen.
     Q_INVOKABLE QVariantList languages() const;
     Q_INVOKABLE QVariantMap loadProfile(const QString& name) const;
+    QString sessionExpiry() const;
+    QVariantList workLinks() const;
+    Q_INVOKABLE void openWorkLink(int index);
+    QString connectionReport() const;
+    bool checkingConnection() const;
+    Q_INVOKABLE bool checkConnection(const QString& site);
+    Q_INVOKABLE void cancelConnectionCheck();
+    Q_INVOKABLE QString defaultCheckSite() const;
     Q_INVOKABLE QString saveProfile(const QVariantMap& profile);
     Q_INVOKABLE void removeProfile(const QString& name);
     // A copy of a profile under a new name, for a second account on the same
@@ -337,6 +351,17 @@ public:
     Q_INVOKABLE void repairDns();
     Q_PROPERTY(bool dnsRepairing READ dnsRepairing NOTIFY dnsRepairingChanged)
     bool dnsRepairing() const { return m_dnsRepairing; }
+    Q_PROPERTY(bool dnsCacheEnabled READ dnsCacheEnabled WRITE setDnsCacheEnabled NOTIFY dnsCacheChanged)
+    Q_PROPERTY(bool dnsCacheAvailable READ dnsCacheAvailable NOTIFY dnsCacheChanged)
+    Q_PROPERTY(bool dnsCacheBusy READ dnsCacheBusy NOTIFY dnsCacheChanged)
+    Q_PROPERTY(QString dnsCacheStatus READ dnsCacheStatus NOTIFY dnsCacheChanged)
+    bool dnsCacheEnabled() const;
+    void setDnsCacheEnabled(bool enabled);
+    bool dnsCacheAvailable() const;
+    bool dnsCacheBusy() const;
+    QString dnsCacheStatus() const;
+    Q_INVOKABLE void refreshDnsCache();
+    Q_INVOKABLE void clearDnsCache();
 
     Q_INVOKABLE void showWindow();
     // Where the notification area icon sits, so the popover can be put beside
@@ -361,7 +386,7 @@ public:
     // repeat a rejection, and on some servers lock the account.
     void setAuthenticationRefused(bool refused);
     void setTunnelInfo(const QString& dns, const QString& ip, const QString& ip6,
-        const QString& cstpCipher, const QString& dtlsCipher, const QString& searchDomains);
+        const QString& cstpCipher, const QString& dtlsCipher, const QString& searchDomains, qint64 sessionExpiresAt);
     bool askPrompt(PromptType type, const QVariantMap& request, QString& text);
     // Called from the connecting thread when the server hands the sign-in over
     // to a browser, so the window can say what it is waiting for instead of
@@ -384,6 +409,9 @@ signals:
     void updateReady(const QString& version, const QString& signer);
     void settingsChanged();
     void dnsRepairingChanged();
+    void dnsCacheChanged();
+    void workLinksChanged();
+    void connectionCheckChanged();
     // This copy was installed; the interface offers to hand over to it.
     void installFinished();
 
@@ -425,6 +453,18 @@ private:
     void cleanupNrptRules(bool flushCache);
     bool m_dnsRepairing = false;
     bool m_dnsRepairPendingConnect = false;
+    DnsCache* m_dnsCache;
+    QString m_dnsCacheConnection;
+    ConnectionCheck* m_connectionCheck;
+    QTimer* m_networkChangeTimer;
+    QStringList m_networkAddresses;
+    qint64 m_lastNetworkSample = 0;
+    qint64 m_verifyNetworkAt = 0;
+    qint64 m_lastNetworkRecovery = 0;
+    int m_tunnelInterface = 0;
+    bool m_dnsRouteThroughTunnel = false;
+    bool m_suspectNetwork = false;
+    void checkNetworkChange();
     void applyLanguage();
     // Dialling again after a connection was lost rather than ended.
     void scheduleReconnect();
@@ -439,6 +479,8 @@ private:
 
     QStringList m_profiles;
     QString m_currentProfile;
+    QString m_activeProfile;
+    QString m_activeGateway;
     QString m_gateway;
     QString m_protocolName;
     QString m_protocolShortName;
@@ -458,6 +500,8 @@ private:
     quint64 m_lastTxBytes;
     qint64 m_lastSampleTime;
     qint64 m_connectedSince;
+    qint64 m_sessionExpiresAt = 0;
+    bool m_warnedSessionExpiry = false;
 
     QString m_latestVersion;
     bool m_checkingForUpdates;

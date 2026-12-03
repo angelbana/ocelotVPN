@@ -21,6 +21,8 @@
 #include <QScreen>
 #include <QWindow>
 #include "Autostart.h"
+#include "ConnectionCheck.h"
+#include "DnsCache.h"
 #include "KillSwitch.h"
 #include "Portable.h"
 #include "Updater.h"
@@ -45,6 +47,7 @@ extern "C" {
 #include <QApplication>
 #include <QClipboard>
 #include <QDateTime>
+#include <QDesktopServices>
 #include <QEvent>
 #include <QEventLoop>
 #include <QFileSelector>
@@ -92,6 +95,29 @@ extern "C" {
 
 // LCA: drop this define from whole project...
 #define PREFIX "server:"
+
+static QUrl webUrl(const QString& text)
+{
+    const QString address = text.trimmed();
+    if (address.isEmpty() || address.contains(QRegularExpression(QStringLiteral("[\\x00-\\x20]")))) {
+        return {};
+    }
+    const QUrl url(address.contains(QStringLiteral("://")) ? address : QStringLiteral("https://") + address,
+        QUrl::StrictMode);
+    if (!url.isValid() || url.host().isEmpty() || !url.userInfo().isEmpty()
+        || (url.scheme() != QStringLiteral("https") && url.scheme() != QStringLiteral("http"))) {
+        return {};
+    }
+    return url;
+}
+
+static QStringList storedWorkLinks(const QString& profile)
+{
+    if (profile.isEmpty()) {
+        return {};
+    }
+    return OcSettings().value(QLatin1String(PREFIX) + profile + QStringLiteral("/work-links")).toStringList();
+}
 
 static QString normalize_byte_size(uint64_t bytes)
 {
@@ -142,9 +168,8 @@ static void main_loop(VpnInfo* vpninfo, VpnController* controller)
 
     vpninfo->get_info(dns, ip, ip6, domains);
     vpninfo->get_cipher_info(cstp, dtls);
-    controller->setTunnelInfo(dns, ip, ip6, cstp, dtls, domains);
+    controller->setTunnelInfo(dns, ip, ip6, cstp, dtls, domains, vpninfo->logSessionExpiry());
     vpninfo->logServerOptions();
-    vpninfo->logSessionExpiry();
     controller->setStatus(VpnController::StatusConnected);
 
     controller->setAuthenticationRefused(false);
@@ -318,6 +343,41 @@ void VpnController::repairDns()
     cleanupNrptRules(true);
 }
 
+bool VpnController::dnsCacheEnabled() const
+{
+    return m_dnsCache->enabled();
+}
+
+void VpnController::setDnsCacheEnabled(bool enabled)
+{
+    m_dnsCache->setEnabled(enabled);
+}
+
+bool VpnController::dnsCacheAvailable() const
+{
+    return m_dnsCache->available();
+}
+
+bool VpnController::dnsCacheBusy() const
+{
+    return m_dnsCache->busy();
+}
+
+QString VpnController::dnsCacheStatus() const
+{
+    return m_dnsCache->status();
+}
+
+void VpnController::refreshDnsCache()
+{
+    m_dnsCache->refresh();
+}
+
+void VpnController::clearDnsCache()
+{
+    m_dnsCache->clear(DnsCache::profileKey(m_currentProfile, m_gateway));
+}
+
 bool VpnController::portableMode() const
 {
     return Portable::isActive();
@@ -382,6 +442,9 @@ void VpnController::launchInstalledCopy()
 
 VpnController::VpnController(bool useTray, QObject* parent)
     : QObject(parent)
+    , m_dnsCache(new DnsCache(this))
+    , m_connectionCheck(new ConnectionCheck(this))
+    , m_networkChangeTimer(new QTimer(this))
     , m_status(StatusDisconnected)
     , m_cmd_fd(INVALID_SOCKET)
     , m_minimizeOnConnect(false)
@@ -426,6 +489,16 @@ VpnController::VpnController(bool useTray, QObject* parent)
     , m_promptAnswered(false)
 {
     QNetworkProxyFactory::setUseSystemConfiguration(true);
+    m_networkChangeTimer->setInterval(5000);
+    connect(m_networkChangeTimer, &QTimer::timeout, this, &VpnController::checkNetworkChange);
+    connect(m_connectionCheck, &ConnectionCheck::changed, this, &VpnController::connectionCheckChanged);
+    connect(m_dnsCache, &DnsCache::changed, this, &VpnController::dnsCacheChanged);
+    connect(m_dnsCache, &DnsCache::failed, this, [this](const QString& detail, bool manual) {
+        Logger::instance().addMessage(tr("DNS cache: %1").arg(detail));
+        if (manual) {
+            emit errorOccurred(tr("DNS cache"), detail);
+        }
+    });
 
     connect(m_statsTimer, &QTimer::timeout,
         this, &VpnController::requestStats);
@@ -481,6 +554,9 @@ VpnController::VpnController(bool useTray, QObject* parent)
 
 VpnController::~VpnController()
 {
+    m_networkChangeTimer->stop();
+    m_connectionCheck->cancel();
+    m_dnsCache->stop();
     // The system would drop these by itself when the program goes, but there is
     // no reason to leave the door shut for the moment that takes.
     KillSwitch::release();
@@ -1251,6 +1327,9 @@ void VpnController::connectVpn()
     // script openconnect runs on its own.
     qputenv("OC_DNS_MODE", ss->get_dns_mode() == 1 ? "all" : "auto");
 
+    m_dnsCacheConnection = DnsCache::profileKey(name, gateway);
+    m_activeProfile = name;
+    m_activeGateway = gateway;
     m_futureWatcher.setFuture(QtConcurrent::run(main_loop, vpninfo, this));
 }
 
@@ -1304,6 +1383,15 @@ void VpnController::setStatus(int status)
 
             switch (status) {
             case StatusConnected: {
+                m_dnsCache->start(m_dnsCacheConnection, m_searchDomains, m_dns);
+                m_warnedSessionExpiry = false;
+                m_tunnelInterface = ConnectionCheck::tunnelInterface(m_ip, m_ip6);
+                m_dnsRouteThroughTunnel = ConnectionCheck::hasTunnelDnsRoute(m_dns, m_tunnelInterface);
+                m_networkAddresses = ConnectionCheck::networkAddresses(m_tunnelInterface);
+                m_lastNetworkSample = QDateTime::currentSecsSinceEpoch();
+                m_verifyNetworkAt = 0;
+                m_suspectNetwork = false;
+                m_networkChangeTimer->start();
                 m_statsTimer->start(UPDATE_TIMER);
                 m_wasConnected = true;
                 m_reconnectAttempts = 0;
@@ -1349,7 +1437,18 @@ void VpnController::setStatus(int status)
                 break;
             }
 
+            case StatusDisconnecting:
+                m_networkChangeTimer->stop();
+                m_dnsCache->stop();
+                break;
+
             case StatusDisconnected: {
+                m_networkChangeTimer->stop();
+                m_dnsCache->stop();
+                m_dnsCacheConnection.clear();
+                m_activeProfile.clear();
+                m_activeGateway.clear();
+                m_sessionExpiresAt = 0;
                 m_statsTimer->stop();
                 m_cmd_fd = INVALID_SOCKET;
                 m_ip.clear();
@@ -1427,6 +1526,7 @@ void VpnController::setStatus(int status)
 
             updateTrayIcon();
             emit statusChanged();
+            emit workLinksChanged();
 
             if (status == StatusDisconnected && m_quitWhenDisconnected == true) {
                 qApp->quit();
@@ -1436,19 +1536,139 @@ void VpnController::setStatus(int status)
 }
 
 void VpnController::setTunnelInfo(const QString& dns, const QString& ip, const QString& ip6,
-    const QString& cstpCipher, const QString& dtlsCipher, const QString& searchDomains)
+    const QString& cstpCipher, const QString& dtlsCipher, const QString& searchDomains, qint64 sessionExpiresAt)
 {
     QMetaObject::invokeMethod(
-        this, [this, dns, ip, ip6, cstpCipher, dtlsCipher, searchDomains]() {
+        this, [this, dns, ip, ip6, cstpCipher, dtlsCipher, searchDomains, sessionExpiresAt]() {
             m_searchDomains = searchDomains;
             m_dns = dns;
             m_ip = ip;
             m_ip6 = ip6;
             m_cstpCipher = cstpCipher;
             m_dtlsCipher = dtlsCipher;
+            m_sessionExpiresAt = sessionExpiresAt;
             emit tunnelChanged();
         },
         Qt::QueuedConnection);
+}
+
+QString VpnController::sessionExpiry() const
+{
+    if (m_sessionExpiresAt <= 0) {
+        return {};
+    }
+    const auto expiry = QDateTime::fromSecsSinceEpoch(m_sessionExpiresAt);
+    return expiry.date() == QDate::currentDate() ? QLocale().toString(expiry.time(), QLocale::ShortFormat)
+                                               : QLocale().toString(expiry, QLocale::ShortFormat);
+}
+
+QVariantList VpnController::workLinks() const
+{
+    QVariantList links;
+    for (const QString& text : storedWorkLinks(m_activeProfile)) {
+        const QUrl url = webUrl(text);
+        if (!url.isEmpty()) {
+            links.append(QVariantMap{
+                {QStringLiteral("label"), url.toDisplayString(QUrl::RemoveScheme | QUrl::RemoveQuery
+                    | QUrl::RemoveFragment | QUrl::StripTrailingSlash)},
+                {QStringLiteral("url"), url.toString(QUrl::FullyEncoded)}});
+        }
+    }
+    return links;
+}
+
+void VpnController::openWorkLink(int index)
+{
+    const QVariantList links = workLinks();
+    if (m_status == StatusConnected && index >= 0 && index < links.size()) {
+        QDesktopServices::openUrl(QUrl(links.at(index).toMap().value(QStringLiteral("url")).toString()));
+    }
+}
+
+bool VpnController::checkingConnection() const
+{
+    return m_connectionCheck->busy();
+}
+
+QString VpnController::connectionReport() const
+{
+    const QString report = m_connectionCheck->report();
+    return report.isEmpty() ? QString() : tr("Ocelot %1").arg(appVersion()) + QStringLiteral("\n\n") + report;
+}
+
+QString VpnController::defaultCheckSite() const
+{
+    const auto links = workLinks();
+    if (links.isEmpty()) {
+        return {};
+    }
+    return QUrl(links.first().toMap().value(QStringLiteral("url")).toString())
+        .toDisplayString(QUrl::RemovePath | QUrl::RemoveQuery | QUrl::RemoveFragment);
+}
+
+bool VpnController::checkConnection(const QString& address)
+{
+    const bool connected = m_status == StatusConnected;
+    const QUrl gateway = webUrl(connected ? m_activeGateway : m_gateway);
+    const QUrl site = webUrl(address);
+    if (gateway.isEmpty() || (!address.trimmed().isEmpty() && site.isEmpty())) {
+        return false;
+    }
+    m_connectionCheck->start(gateway, site, connected ? m_dns : QString(),
+        connected ? m_searchDomains : QString(),
+        connected ? ConnectionCheck::tunnelInterface(m_ip, m_ip6) : 0);
+    return true;
+}
+
+void VpnController::cancelConnectionCheck()
+{
+    m_connectionCheck->cancel();
+}
+
+void VpnController::checkNetworkChange()
+{
+    const qint64 now = QDateTime::currentSecsSinceEpoch();
+    if (m_tunnelInterface <= 0) {
+        m_tunnelInterface = ConnectionCheck::tunnelInterface(m_ip, m_ip6);
+        m_dnsRouteThroughTunnel = ConnectionCheck::hasTunnelDnsRoute(m_dns, m_tunnelInterface);
+    }
+    const QStringList addresses = ConnectionCheck::networkAddresses(m_tunnelInterface);
+    if (addresses != m_networkAddresses || now - m_lastNetworkSample > 15) {
+        m_networkAddresses = addresses;
+        m_verifyNetworkAt = now + 5;
+        m_suspectNetwork = false;
+    }
+    m_lastNetworkSample = now;
+    if (!m_verifyNetworkAt || now < m_verifyNetworkAt || addresses.isEmpty()) {
+        return;
+    }
+
+    const int current = ConnectionCheck::tunnelInterface(m_ip, m_ip6);
+    const bool dnsRoute = ConnectionCheck::hasTunnelDnsRoute(m_dns, current);
+    const bool missingInterface = m_tunnelInterface > 0 && current <= 0;
+    const bool missingRoute = m_dnsRouteThroughTunnel && !dnsRoute;
+    if (!missingInterface && !missingRoute) {
+        m_tunnelInterface = current;
+        m_dnsRouteThroughTunnel = dnsRoute;
+        m_verifyNetworkAt = 0;
+        m_dnsCache->recheck();
+        return;
+    }
+
+    // Let Windows finish bringing interfaces and routes back. A DNS timeout
+    // alone does not trigger a restart of a tunnel whose route still exists.
+    if (!m_suspectNetwork) {
+        m_suspectNetwork = true;
+        m_verifyNetworkAt = now + 5;
+        return;
+    }
+    m_verifyNetworkAt = 0;
+    if (m_reconnectOnDrop && now - m_lastNetworkRecovery >= 60 && m_profiles.contains(m_activeProfile)) {
+        m_lastNetworkRecovery = now;
+        setCurrentProfile(m_activeProfile);
+        Logger::instance().addMessage(tr("The VPN interface or route was lost after a network change. Reconnecting."));
+        terminateConnection();
+    }
 }
 
 bool VpnController::rememberRequested() const
@@ -1499,6 +1719,17 @@ void VpnController::updateStats(const struct oc_stats* stats, const QString& dtl
 
 void VpnController::requestStats()
 {
+    const auto remaining = m_sessionExpiresAt - QDateTime::currentSecsSinceEpoch();
+    if (m_status == StatusConnected && !m_warnedSessionExpiry && remaining > 0 && remaining <= 5 * 60) {
+        m_warnedSessionExpiry = true;
+        const auto title = tr("VPN sign-in ends soon");
+        const auto message = tr("The server may ask you to sign in again after %1.").arg(sessionExpiry());
+        if (m_trayIcon != nullptr && m_trayIcon->isVisible()) {
+            m_trayIcon->showMessage(title, message, QSystemTrayIcon::Information, 6000);
+        } else {
+            emit noticeRequested(title, message);
+        }
+    }
     char cmd = OC_CMD_STATS;
     if (m_cmd_fd != INVALID_SOCKET) {
         int ret = pipe_write(m_cmd_fd, &cmd, 1);
@@ -1670,6 +1901,7 @@ QVariantMap VpnController::loadProfile(const QString& name) const
     profile["name"] = name.isEmpty() ? QString() : ss.get_label();
     profile["originalName"] = name;
     profile["gateway"] = name.isEmpty() ? QString() : ss.get_server_gateway();
+    profile["workLinks"] = storedWorkLinks(name).join(QLatin1Char('\n'));
     profile["username"] = ss.get_username();
     profile["groupname"] = ss.get_groupname();
     profile["protocol"] = protocol;
@@ -1717,6 +1949,18 @@ QString VpnController::saveProfile(const QVariantMap& profile)
     }
 
     const QString originalName = profile.value("originalName").toString();
+    QStringList links;
+    for (const QString& text : profile.value("workLinks").toString().split(QLatin1Char('\n'))) {
+        if (text.trimmed().isEmpty()) {
+            continue;
+        }
+        const QUrl url = webUrl(text);
+        if (url.isEmpty()) {
+            return tr("Enter one valid HTTP or HTTPS address per line, without a username or password.");
+        }
+        links.append(url.toString(QUrl::FullyEncoded));
+    }
+    links.removeDuplicates();
     QString label = originalName.isEmpty() ? name : originalName;
 
     StoredServer ss;
@@ -1803,6 +2047,10 @@ QString VpnController::saveProfile(const QVariantMap& profile)
         return ss.m_last_err.isEmpty() ? tr("Could not save the profile.") : ss.m_last_err;
     }
 
+    if (profile.contains(QStringLiteral("workLinks"))) {
+        OcSettings().setValue(QLatin1String(PREFIX) + name + QStringLiteral("/work-links"), links);
+        emit workLinksChanged();
+    }
     if (originalName.isEmpty() == false && originalName != name) {
         removeProfile(originalName);
     }
@@ -1868,6 +2116,7 @@ QString VpnController::exportProfile(const QString& name)
     // and the seed of a one-time code is the second factor itself.
     profile.remove(QStringLiteral("password"));
     profile.remove(QStringLiteral("tokenStr"));
+    profile.remove(QStringLiteral("workLinks"));
     profile.remove(QStringLiteral("originalName"));
     profile.remove(QStringLiteral("interfaceNameMaxLength"));
     // Whether to trust a server's certificate is something each computer
@@ -1935,6 +2184,7 @@ QString VpnController::importProfile()
     profile[QStringLiteral("originalName")] = QString();
     profile.remove(QStringLiteral("password"));
     profile.remove(QStringLiteral("tokenStr"));
+    profile.remove(QStringLiteral("workLinks"));
 
     const QString failure = saveProfile(profile);
     if (failure.isEmpty() == false) {

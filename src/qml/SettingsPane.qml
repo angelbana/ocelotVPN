@@ -592,12 +592,50 @@ Item {
                     }
                 }
 
+                Separator { visible: root.onWindows }
+
+                AppToggle {
+                    visible: root.onWindows
+                    Layout.fillWidth: true
+                    text: qsTr("Corporate DNS cache")
+                    description: qsTr("Learns addresses in the VPN's DNS zones. Uses saved addresses if the VPN DNS stops responding.")
+                    checked: controller.dnsCacheEnabled
+                    onSwitched: checked => controller.dnsCacheEnabled = checked
+                }
+
+                SettingRow {
+                    visible: root.onWindows
+                    label: qsTr("Saved DNS addresses")
+                    hint: controller.dnsCacheBusy ? qsTr("Working…")
+                        : controller.dnsCacheStatus !== "" ? controller.dnsCacheStatus
+                        : !controller.dnsCacheEnabled ? ""
+                        : controller.dnsCacheAvailable ? qsTr("Addresses are checked automatically while connected.")
+                        : qsTr("Connect to a VPN that provides DNS zones to learn addresses.")
+
+                    ColumnLayout {
+                        GhostButton {
+                            Layout.alignment: Qt.AlignRight
+                            glyph: "refresh"
+                            text: qsTr("Refresh now")
+                            enabled: controller.dnsCacheEnabled && controller.dnsCacheAvailable && !controller.dnsCacheBusy
+                            onClicked: controller.refreshDnsCache()
+                        }
+                        GhostButton {
+                            Layout.alignment: Qt.AlignRight
+                            glyph: "trash"
+                            text: qsTr("Clear cache")
+                            enabled: !controller.dnsCacheBusy && controller.currentProfile !== ""
+                                && (controller.status === 1 || controller.status === 3)
+                            onClicked: controller.clearDnsCache()
+                        }
+                    }
+                }
+
                 Separator {}
 
                 SettingRow {
                     label: qsTr("Profiles")
-                    hint: qsTr("A profile saved to a file carries everything but the password and "
-                        + "the one-time-code seed, so it can be handed to someone else.")
+                    hint: qsTr("A profile file contains connection settings. Passwords, one-time-code seeds and work links stay on this device.")
 
                     GhostButton {
                         glyph: "arrowUp"

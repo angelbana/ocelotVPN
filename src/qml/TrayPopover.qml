@@ -250,6 +250,16 @@ Window {
                         font.pixelSize: Theme.fontCaption
                         font.weight: Font.Medium
                     }
+
+                    Text {
+                        Layout.fillWidth: true
+                        visible: root.connected && controller.sessionExpiry !== ""
+                        text: qsTr("Sign-in valid until %1").arg(controller.sessionExpiry)
+                        color: Theme.muted
+                        font.family: Theme.fontFamily
+                        font.pixelSize: Theme.fontCaption
+                        elide: Text.ElideRight
+                    }
                 }
 
                 ColumnLayout {
@@ -324,6 +334,19 @@ Window {
                     label: qsTr("DNS")
                     value: controller.dns !== "" ? controller.dns : qsTr("none applied")
                     mono: controller.dns !== ""
+                }
+            }
+
+            AppComboBox {
+                Layout.fillWidth: true
+                visible: root.connected && controller.workLinks.length > 0
+                model: root.connected ? controller.workLinks : []
+                textRole: "label"
+                displayText: qsTr("Work links")
+                currentIndex: -1
+                onActivated: index => {
+                    controller.openWorkLink(index);
+                    currentIndex = -1;
                 }
             }
 

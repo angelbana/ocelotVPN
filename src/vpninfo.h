@@ -43,7 +43,7 @@ public:
     // What the server said about how long this sign-in is good for. Worth
     // knowing: a session that runs out is the usual reason a tunnel that was
     // working all day stops in the evening.
-    void logSessionExpiry();
+    qint64 logSessionExpiry();
     SOCKET get_cmd_fd() const;
     void reset_vpn();
     bool get_minimize() const;

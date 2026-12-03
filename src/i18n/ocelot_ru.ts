@@ -40,6 +40,14 @@
 <context>
     <name>ConnectionPane</name>
     <message>
+        <source>Sign-in valid until %1</source>
+        <translation>Вход действует до %1</translation>
+    </message>
+    <message>
+        <source>Check connection</source>
+        <translation>Проверить подключение</translation>
+    </message>
+    <message>
         <location filename="../qml/ConnectionPane.qml" line="69"/>
         <source>Ocelot</source>
         <translation>Ocelot</translation>
@@ -488,6 +496,14 @@
 </context>
 <context>
     <name>ProfileEditor</name>
+    <message>
+        <source>Work links</source>
+        <translation>Рабочие ссылки</translation>
+    </message>
+    <message>
+        <source>One web address per line</source>
+        <translation>Один веб-адрес на строку</translation>
+    </message>
     <message>
         <location filename="../qml/ProfileEditor.qml" line="188"/>
         <source>Open certificate</source>
@@ -1329,6 +1345,42 @@
 <context>
     <name>SettingsPane</name>
     <message>
+        <source>A profile file contains connection settings. Passwords, one-time-code seeds and work links stay on this device.</source>
+        <translation>В файл попадают настройки подключения. Пароли, ключи одноразовых кодов и рабочие ссылки остаются на этом устройстве.</translation>
+    </message>
+    <message>
+        <source>Corporate DNS cache</source>
+        <translation>Кэш корпоративных адресов</translation>
+    </message>
+    <message>
+        <source>Learns addresses in the VPN's DNS zones. Uses saved addresses if the VPN DNS stops responding.</source>
+        <translation>Запоминает адреса сайтов в зонах VPN и использует их, если DNS VPN перестаёт отвечать.</translation>
+    </message>
+    <message>
+        <source>Saved DNS addresses</source>
+        <translation>Сохранённые адреса</translation>
+    </message>
+    <message>
+        <source>Working…</source>
+        <translation>Выполняется…</translation>
+    </message>
+    <message>
+        <source>Addresses are checked automatically while connected.</source>
+        <translation>Во время подключения адреса проверяются автоматически.</translation>
+    </message>
+    <message>
+        <source>Connect to a VPN that provides DNS zones to learn addresses.</source>
+        <translation>Подключитесь к VPN, который передаёт DNS-зоны, чтобы начать запоминать адреса.</translation>
+    </message>
+    <message>
+        <source>Refresh now</source>
+        <translation>Обновить сейчас</translation>
+    </message>
+    <message>
+        <source>Clear cache</source>
+        <translation>Очистить кэш</translation>
+    </message>
+    <message>
         <source>An update is ready to install.</source>
         <translation>Обновление готово к установке.</translation>
     </message>
@@ -1780,6 +1832,14 @@
 <context>
     <name>TrayPopover</name>
     <message>
+        <source>Sign-in valid until %1</source>
+        <translation>Вход действует до %1</translation>
+    </message>
+    <message>
+        <source>Work links</source>
+        <translation>Рабочие ссылки</translation>
+    </message>
+    <message>
         <location filename="../qml/TrayPopover.qml" line="216"/>
         <source>Ocelot</source>
         <translation>Ocelot</translation>
@@ -1995,6 +2055,34 @@
 </context>
 <context>
     <name>VpnController</name>
+    <message>
+        <source>Ocelot %1</source>
+        <translation>Ocelot %1</translation>
+    </message>
+    <message>
+        <source>The VPN interface or route was lost after a network change. Reconnecting.</source>
+        <translation>После смены сети пропал адаптер или маршрут VPN. Переподключаемся.</translation>
+    </message>
+    <message>
+        <source>VPN sign-in ends soon</source>
+        <translation>Скоро закончится срок входа в VPN</translation>
+    </message>
+    <message>
+        <source>The server may ask you to sign in again after %1.</source>
+        <translation>После %1 сервер может снова попросить войти.</translation>
+    </message>
+    <message>
+        <source>Enter one valid HTTP or HTTPS address per line, without a username or password.</source>
+        <translation>Введите по одному адресу HTTP или HTTPS на строку. Логин и пароль в адресе не допускаются.</translation>
+    </message>
+    <message>
+        <source>DNS cache</source>
+        <translation>Кэш DNS</translation>
+    </message>
+    <message>
+        <source>DNS cache: %1</source>
+        <translation>Кэш DNS: %1</translation>
+    </message>
     <message>
         <source>The DNS repair helper could not be opened.</source>
         <translation>Не удалось открыть средство восстановления DNS.</translation>
@@ -2504,6 +2592,167 @@
         <location filename="../VpnController.cpp" line="2216"/>
         <source>&lt;br&gt;&lt;i&gt;%1&lt;/i&gt; comes with ABSOLUTELY NO WARRANTY. This is free software, and you are welcome to redistribute it under the conditions of the GNU General Public License version 2.&lt;br&gt;</source>
         <translation>&lt;br&gt;&lt;i&gt;%1&lt;/i&gt; поставляется БЕЗ КАКИХ-ЛИБО ГАРАНТИЙ. Это свободная программа, и вы можете распространять её на условиях GNU General Public License версии 2.&lt;br&gt;</translation>
+    </message>
+</context>
+<context>
+    <name>DnsCache</name>
+    <message>
+        <source>Could not prepare the DNS cache helper.</source>
+        <translation>Не удалось подготовить скрипт кэша DNS.</translation>
+    </message>
+    <message>
+        <source>The DNS cache helper did not complete.</source>
+        <translation>Скрипт кэша DNS не завершил работу.</translation>
+    </message>
+    <message>
+        <source>Saved names: %1. Using cached addresses for %2.</source>
+        <translation>Сохранено имён: %1. Используется кэш для %2.</translation>
+    </message>
+    <message>
+        <source>Saved names: %1.</source>
+        <translation>Сохранено имён: %1.</translation>
+    </message>
+    <message>
+        <source>The DNS cache was cleared.</source>
+        <translation>Кэш DNS очищен.</translation>
+    </message>
+    <message>
+        <source>Could not remove Ocelot's entries from the Windows hosts file.</source>
+        <translation>Не удалось удалить записи Ocelot из файла hosts Windows.</translation>
+    </message>
+</context>
+<context>
+    <name>ConnectionCheck</name>
+    <message>
+        <source>Timed out</source>
+        <translation>Время ожидания истекло</translation>
+    </message>
+    <message>
+        <source>No site selected</source>
+        <translation>Сайт не указан</translation>
+    </message>
+    <message>
+        <source>No DNS zone supplied by the tunnel</source>
+        <translation>Туннель не передал DNS-зону</translation>
+    </message>
+    <message>
+        <source>Address found</source>
+        <translation>Адрес получен</translation>
+    </message>
+    <message>
+        <source>Could not resolve the name</source>
+        <translation>Не удалось получить IP-адрес</translation>
+    </message>
+    <message>
+        <source>No address to check</source>
+        <translation>Нет адреса для проверки</translation>
+    </message>
+    <message>
+        <source>Skipped because the name did not resolve</source>
+        <translation>Пропущено: не удалось получить IP-адрес</translation>
+    </message>
+    <message>
+        <source>Depends on the destination IP</source>
+        <translation>Зависит от адреса назначения</translation>
+    </message>
+    <message>
+        <source>Through the VPN</source>
+        <translation>Через VPN</translation>
+    </message>
+    <message>
+        <source>Outside the VPN</source>
+        <translation>Вне VPN</translation>
+    </message>
+    <message>
+        <source>No route found</source>
+        <translation>Маршрут не найден</translation>
+    </message>
+    <message>
+        <source>The DNS server responded</source>
+        <translation>DNS-сервер ответил</translation>
+    </message>
+    <message>
+        <source>The DNS server rejected or could not answer the query</source>
+        <translation>DNS-сервер отклонил запрос или вернул ошибку</translation>
+    </message>
+    <message>
+        <source>The DNS servers could not answer</source>
+        <translation>Не удалось получить ответ от DNS-серверов</translation>
+    </message>
+    <message>
+        <source>Server replied with HTTP %1</source>
+        <translation>Сервер ответил HTTP %1</translation>
+    </message>
+    <message>
+        <source>TLS handshake failed</source>
+        <translation>Не удалось установить TLS-соединение</translation>
+    </message>
+    <message>
+        <source>Could not reach the server</source>
+        <translation>Не удалось связаться с сервером</translation>
+    </message>
+    <message>
+        <source>Gateway DNS</source>
+        <translation>DNS шлюза</translation>
+    </message>
+    <message>
+        <source>VPN DNS</source>
+        <translation>DNS туннеля</translation>
+    </message>
+    <message>
+        <source>Site DNS</source>
+        <translation>DNS сайта</translation>
+    </message>
+    <message>
+        <source>Route to the site</source>
+        <translation>Маршрут до сайта</translation>
+    </message>
+    <message>
+        <source>Route to the gateway</source>
+        <translation>Маршрут до шлюза</translation>
+    </message>
+    <message>
+        <source>Direct HTTP(S) to the site</source>
+        <translation>Прямой HTTP(S) до сайта</translation>
+    </message>
+    <message>
+        <source>Direct HTTP(S) to the gateway</source>
+        <translation>Прямой HTTP(S) до шлюза</translation>
+    </message>
+    <message>
+        <source>Checking…</source>
+        <translation>Проверяется…</translation>
+    </message>
+</context>
+<context>
+    <name>ConnectionCheckDialog</name>
+    <message>
+        <source>Connection check</source>
+        <translation>Проверка подключения</translation>
+    </message>
+    <message>
+        <source>Site to check (optional)</source>
+        <translation>Сайт для проверки (необязательно)</translation>
+    </message>
+    <message>
+        <source>Check</source>
+        <translation>Проверить</translation>
+    </message>
+    <message>
+        <source>Check the gateway and the site address.</source>
+        <translation>Проверьте адрес шлюза и сайта.</translation>
+    </message>
+    <message>
+        <source>Close</source>
+        <translation>Закрыть</translation>
+    </message>
+    <message>
+        <source>Copied</source>
+        <translation>Скопировано</translation>
+    </message>
+    <message>
+        <source>Copy report</source>
+        <translation>Скопировать отчёт</translation>
     </message>
 </context>
 </TS>

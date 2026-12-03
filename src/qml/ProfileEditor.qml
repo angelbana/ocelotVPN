@@ -45,6 +45,7 @@ Popup {
 
         nameField.text = profile.name;
         gatewayField.text = profile.gateway;
+        workLinksField.text = profile.workLinks;
         usernameField.text = profile.username;
         passwordField.text = profile.password !== undefined ? profile.password : "";
         root.emoji = profile.emoji !== undefined && profile.emoji.length > 0
@@ -82,6 +83,7 @@ Popup {
             "name": nameField.text,
             "originalName": profile.originalName,
             "gateway": gatewayField.text,
+            "workLinks": workLinksField.text,
             "username": usernameField.text,
             "password": passwordField.text,
             "emoji": root.emoji,
@@ -375,6 +377,33 @@ Popup {
                             color: Theme.danger
                             font.pixelSize: Theme.fontSmall
                             wrapMode: Text.WordWrap
+                        }
+                    }
+
+                    Field {
+                        Layout.columnSpan: connectionGrid.columns
+
+                        FieldLabel { text: qsTr("Work links") }
+
+                        TextArea {
+                            id: workLinksField
+                            Layout.fillWidth: true
+                            Layout.preferredHeight: Math.max(Math.round(75 * Theme.scale), implicitHeight)
+                            placeholderText: qsTr("One web address per line")
+                            Accessible.name: qsTr("Work links")
+                            selectByMouse: true
+                            textFormat: TextEdit.PlainText
+                            wrapMode: TextArea.WrapAnywhere
+                            color: Theme.ink
+                            placeholderTextColor: Theme.faint
+                            font.family: Theme.monoFamily
+                            font.pixelSize: Theme.fontSmall
+                            background: Rectangle {
+                                radius: Theme.radius
+                                color: Theme.surface
+                                border.width: workLinksField.activeFocus ? 2 : 1
+                                border.color: workLinksField.activeFocus ? Theme.accent : Theme.lineStrong
+                            }
                         }
                     }
 

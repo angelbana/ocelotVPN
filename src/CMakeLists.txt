@@ -10,7 +10,11 @@ set(${PROJECT_NAME}_SRCS
     cert.cpp
     common.h
     config.h.in
+    ConnectionCheck.cpp
+    ConnectionCheck.h
     cryptdata.cpp
+    DnsCache.cpp
+    DnsCache.h
     gtdb.cpp
     key.cpp
     keypair.cpp
@@ -48,6 +52,7 @@ set(${PROJECT_NAME}_QML
     qml/AppTip.qml
     qml/Card.qml
     qml/ChunkyButton.qml
+    qml/ConnectionCheckDialog.qml
     qml/ConnectionPane.qml
     qml/DetailRow.qml
     qml/GhostButton.qml

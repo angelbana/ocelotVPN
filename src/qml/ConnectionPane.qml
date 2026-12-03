@@ -32,6 +32,11 @@ Item {
     readonly property bool connected: status === Theme.statusConnected
     readonly property bool hasProfile: controller.currentProfile !== ""
 
+    ConnectionCheckDialog {
+        id: connectionCheck
+        backend: controller
+    }
+
     ScrollView {
         ScrollBar.vertical: AppScrollBar {}
         anchors.fill: parent
@@ -124,6 +129,16 @@ Item {
 
                         Text {
                             Layout.fillWidth: true
+                            visible: root.connected && controller.sessionExpiry !== ""
+                            text: qsTr("Sign-in valid until %1").arg(controller.sessionExpiry)
+                            color: Theme.muted
+                            font.family: Theme.fontFamily
+                            font.pixelSize: Theme.fontCaption
+                            elide: Text.ElideRight
+                        }
+
+                        Text {
+                            Layout.fillWidth: true
                             visible: !root.connected
                             text: root.hasProfile ? controller.gateway
                                 : qsTr("Add a profile to tell Ocelot which VPN to dial.")
@@ -163,6 +178,16 @@ Item {
                                 else
                                     controller.disconnectVpn();
                             }
+                        }
+
+                        AppButton {
+                            Layout.alignment: Qt.AlignHCenter
+                            Layout.maximumWidth: actionButton.Layout.preferredWidth
+                            compact: true
+                            kind: "flat"
+                            visible: root.hasProfile && !Theme.statusIsBusy(root.status)
+                            text: qsTr("Check connection")
+                            onClicked: connectionCheck.showCheck()
                         }
 
                         Text {

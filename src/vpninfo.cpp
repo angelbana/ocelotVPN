@@ -714,19 +714,22 @@ void VpnInfo::mainloop()
     }
 }
 
-void VpnInfo::logSessionExpiry()
+qint64 VpnInfo::logSessionExpiry()
 {
 // Asking how long a sign-in is good for arrived in openconnect 8.20.
 #if OPENCONNECT_API_VERSION_MAJOR > 5     || (OPENCONNECT_API_VERSION_MAJOR == 5 && OPENCONNECT_API_VERSION_MINOR >= 7)
     const time_t expires = openconnect_get_auth_expiration(vpninfo);
     if (expires <= 0) {
-        return;
+        return 0;
     }
 
     const QDateTime when = QDateTime::fromSecsSinceEpoch(qint64(expires));
     Logger::instance().addMessage(
         QObject::tr("This sign-in is good until %1; after that the server wants it done again")
             .arg(when.toString(QStringLiteral("yyyy-MM-dd HH:mm"))));
+    return qint64(expires);
+#else
+    return 0;
 #endif
 }
 
