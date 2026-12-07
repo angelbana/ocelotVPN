@@ -115,6 +115,22 @@ jobs:
             mingw-w64-x86_64-qt6-tools
             mingw-w64-x86_64-nsis
 
+      # The MINGW64 index can drop stoken while its signed package remains in
+      # the MSYS2 archive. Install that package before building historical tags.
+      - name: Restore stoken if absent from the MSYS2 index
+        run: |
+          set -euo pipefail
+          if pacman -Si mingw-w64-x86_64-stoken >/dev/null 2>&1; then
+              exit 0
+          fi
+          cd "$(mktemp -d)"
+          package=mingw-w64-x86_64-stoken-0.92-5-any.pkg.tar.zst
+          archive=https://repo.msys2.org/mingw/mingw64
+          curl --fail --silent --show-error --retry 3 --remote-name "$archive/$package"
+          curl --fail --silent --show-error --retry 3 --remote-name "$archive/$package.sig"
+          printf '%s  %s\n' 037435bf9857cba142c0f826ad327a817ad41f4a0ccef97ec5de54934c358a8f "$package" | sha256sum --check
+          pacman --noconfirm --needed -U "$package"
+
       # Without --head the script builds openconnect v9.12, which is API 5.9.
       # The wintun workaround in vpninfo.cpp insists on exactly that version,
       # and master has already moved past it.

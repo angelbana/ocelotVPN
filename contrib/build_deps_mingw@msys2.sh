@@ -104,8 +104,10 @@ if [ "x$BUILD_STOKEN" = "xno" ]; then
     echo "======================================================================="
     echo " Installing stoken..."
     echo "======================================================================="
-    pacman --needed --noconfirm -S \
-        mingw-w64-${BUILD_ARCH}-stoken
+    stoken_package=mingw-w64-${BUILD_ARCH}-stoken
+    if ! pacman -Q "$stoken_package" >/dev/null 2>&1; then
+        pacman --needed --noconfirm -S "$stoken_package" || exit 1
+    fi
 else
     echo "======================================================================="
     echo " Building stoken..."
