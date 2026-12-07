@@ -3,6 +3,20 @@ History of user-visible changes.
 Ocelot grew out of openconnect-gui. That project's own history stays with it
 upstream; this file begins with the first Ocelot release.
 
+## 1.1.6 - 2026-12-07
+
+- Checks name resolution, the system route and a direct HTTP(S) response from
+  the profile screen. The copied report omits hostnames, addresses and URL
+  parameters.
+- Adds an opt-in DNS cache on Windows for names learned in the VPN's DNS zones.
+  The cache can be refreshed or cleared, and a portable copy keeps it with
+  its own data.
+- Checks the assigned interface and DNS route after sleep or a network change.
+  Reconnects when either is lost and automatic reconnection is enabled.
+- Shows the sign-in expiry when the server provides it and warns before it ends.
+- Opens locally saved work links from the tray.
+- Provides a Nix flake for building the Linux client.
+
 ## 1.1.5 - 2026-10-26
 
 - Fixes DNS repair failing to launch its PowerShell script on Windows because

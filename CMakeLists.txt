@@ -1,7 +1,7 @@
 cmake_minimum_required(VERSION 3.19 FATAL_ERROR)
 
 project(ocelot
-    VERSION 1.1.5
+    VERSION 1.1.6
     HOMEPAGE_URL https://github.com/angelbana/ocelotVPN
     LANGUAGES CXX
 )
