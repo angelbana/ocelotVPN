@@ -115,21 +115,31 @@ jobs:
             mingw-w64-x86_64-qt6-tools
             mingw-w64-x86_64-nsis
 
-      # The MINGW64 index can drop stoken while its signed package remains in
-      # the MSYS2 archive. Install that package before building historical tags.
-      - name: Restore stoken if absent from the MSYS2 index
+      # Use signed archives for dependencies unavailable or incompatible in the
+      # current MINGW64 index, including when rebuilding an existing tag.
+      - name: Install compatible MSYS2 dependencies
         run: |
           set -euo pipefail
-          if pacman -Si mingw-w64-x86_64-stoken >/dev/null 2>&1; then
-              exit 0
-          fi
           cd "$(mktemp -d)"
-          package=mingw-w64-x86_64-stoken-0.92-5-any.pkg.tar.zst
-          archive=https://repo.msys2.org/mingw/mingw64
-          curl --fail --silent --show-error --retry 3 --remote-name "$archive/$package"
-          curl --fail --silent --show-error --retry 3 --remote-name "$archive/$package.sig"
-          printf '%s  %s\n' 037435bf9857cba142c0f826ad327a817ad41f4a0ccef97ec5de54934c358a8f "$package" | sha256sum --check
-          pacman --noconfirm --needed -U "$package"
+          install_archived_package() {
+              local package="$1" checksum="$2"
+              local archive=https://repo.msys2.org/mingw/mingw64
+              curl --fail --silent --show-error --retry 3 --remote-name "$archive/$package"
+              curl --fail --silent --show-error --retry 3 --remote-name "$archive/$package.sig"
+              printf '%s  %s\n' "$checksum" "$package" | sha256sum --check
+              pacman --noconfirm --needed -U "$package"
+          }
+
+          if ! pacman -Si mingw-w64-x86_64-stoken >/dev/null 2>&1; then
+              install_archived_package mingw-w64-x86_64-stoken-0.92-5-any.pkg.tar.zst \
+                  037435bf9857cba142c0f826ad327a817ad41f4a0ccef97ec5de54934c358a8f
+          fi
+
+          # CMake 4.5 rejects the legacy install(CODE) arguments in v1.1.6.
+          if [[ "$(pacman -Q mingw-w64-x86_64-cmake)" != 'mingw-w64-x86_64-cmake 4.4.3-2' ]]; then
+              install_archived_package mingw-w64-x86_64-cmake-4.4.3-2-any.pkg.tar.zst \
+                  c8d3b8db524fc82a33d1ead53f46cf86b0f9cd4c612845ea45c650f42281daca
+          fi
 
       # Without --head the script builds openconnect v9.12, which is API 5.9.
       # The wintun workaround in vpninfo.cpp insists on exactly that version,
