@@ -11,6 +11,10 @@ on:
         description: SHA-256 of a previous installer for comparison
         type: string
         required: false
+      reanalyse:
+        description: Request a fresh analysis of the first known hash only
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -19,7 +23,7 @@ jobs:
   review:
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
-    timeout-minutes: 8
+    timeout-minutes: 18
     concurrency:
       group: ocelot-windows-release
       cancel-in-progress: false
@@ -27,9 +31,10 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
-      - name: Read existing VirusTotal reports
+      - name: Review VirusTotal reports
         env:
           VT_API_KEY: ${{ secrets.VT_API_KEY }}
           INSTALLER_SHA256: ${{ inputs.sha256 }}
           PREVIOUS_SHA256: ${{ inputs.previous_sha256 }}
+          REANALYSE: ${{ inputs.reanalyse && github.run_attempt == 1 }}
         run: node contrib/review-virustotal.cjs
