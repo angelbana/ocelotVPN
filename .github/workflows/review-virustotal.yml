@@ -1,0 +1,35 @@
+name: Review installer detections
+
+on:
+  workflow_dispatch:
+    inputs:
+      sha256:
+        description: SHA-256 of the signed release installer
+        type: string
+        required: true
+      previous_sha256:
+        description: SHA-256 of a previous installer for comparison
+        type: string
+        required: false
+
+permissions:
+  contents: read
+
+jobs:
+  review:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    concurrency:
+      group: ocelot-windows-release
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - name: Read existing VirusTotal reports
+        env:
+          VT_API_KEY: ${{ secrets.VT_API_KEY }}
+          INSTALLER_SHA256: ${{ inputs.sha256 }}
+          PREVIOUS_SHA256: ${{ inputs.previous_sha256 }}
+        run: node contrib/review-virustotal.cjs
