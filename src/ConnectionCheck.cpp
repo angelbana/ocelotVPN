@@ -13,6 +13,7 @@
 
 #include <QDnsLookup>
 #include <QHostInfo>
+#include <QElapsedTimer>
 #include <QNetworkAccessManager>
 #include <QNetworkInterface>
 #include <QNetworkProxy>
@@ -161,13 +162,46 @@ bool ConnectionCheck::hasTunnelDnsRoute(const QString& dns, int interfaceIndex)
         [interfaceIndex](const QHostAddress& address) { return routeInterface(address) == interfaceIndex; });
 }
 
+bool ConnectionCheck::viaTunnel(const QHostAddress& address, int tunnel)
+{
+    return tunnel > 0 && routeInterface(address) == tunnel;
+}
+
+bool ConnectionCheck::inZone(const QString& name, const QStringList& zones)
+{
+    for (QString zone : zones) {
+        zone = zone.trimmed().toLower();
+        if (zone.startsWith(QLatin1Char('.'))) {
+            zone.removeFirst();
+        }
+        if (zone.endsWith(QLatin1Char('.'))) {
+            zone.chop(1);
+        }
+        zone = QString::fromLatin1(QUrl::toAce(zone));
+        if (!zone.isEmpty() && (name == zone || name.endsWith(QLatin1Char('.') + zone))) {
+            return true;
+        }
+    }
+    return false;
+}
+
 void ConnectionCheck::start(const QUrl& gateway, const QUrl& site, const QString& dns,
-    const QString& zones, int tunnel)
+    const QString& zones, int tunnel, const QStringList& savedNames)
 {
     stopProbes();
     m_network->clearConnectionCache();
     m_results = QStringList(StageCount, QString());
     m_probingSite = !site.isEmpty();
+    m_site = QString::fromLatin1(QUrl::toAce(site.host())).toLower();
+    if (m_site.endsWith(QLatin1Char('.'))) {
+        m_site.chop(1);
+    }
+    m_details.clear();
+    m_dnsResults.clear();
+    m_systemIps.clear();
+    m_siteAnswers.clear();
+    m_remaining = m_answered = m_http = 0;
+    m_systemOk = m_vpnRoute = m_siteQueried = false;
     m_busy = true;
     m_deadline.start(15000);
     emit changed();
@@ -180,18 +214,48 @@ void ConnectionCheck::start(const QUrl& gateway, const QUrl& site, const QString
     }
 
     const auto servers = dnsServers(dns);
+    if (servers.isEmpty()) {
+        setResult(VpnDns, tr("No DNS server supplied by the VPN"));
+        return;
+    }
     const auto zoneList = zones.split(QLatin1Char(','), Qt::SkipEmptyParts);
-    for (QString zone : zoneList) {
-        zone = zone.trimmed();
-        if (zone.startsWith(QLatin1Char('.'))) {
-            zone.removeFirst();
+    QStringList targets;
+    for (const auto& entry : QStringList{m_site} + savedNames) {
+        auto name = QString::fromLatin1(QUrl::toAce(entry)).toLower();
+        if (name.endsWith(QLatin1Char('.'))) {
+            name.chop(1);
         }
-        if (!zone.isEmpty() && !servers.isEmpty()) {
-            lookupVpnDns(zone.endsWith(QLatin1Char('.')) ? zone : zone + QLatin1Char('.'), servers);
-            return;
+        if (!name.isEmpty() && QHostAddress(name).isNull() && !targets.contains(name)
+            && (inZone(name, zoneList) || (zoneList.isEmpty() && name == m_site))) {
+            targets.append(name);
+            if (targets.size() == 32) {
+                m_details.append(tr("Only the first 32 matching domains are checked."));
+                break;
+            }
         }
     }
-    setResult(VpnDns, tr("No DNS zone supplied by the tunnel"));
+    if (targets.isEmpty()) {
+        setResult(VpnDns, tr("Skipped. Enter a domain in a VPN zone or add a work link."));
+        return;
+    }
+    QList<QHostAddress> routed;
+    for (const auto& server : servers) {
+        const bool ok = viaTunnel(server, tunnel);
+        m_details.append(tr("DNS %1 — %2").arg(server.toString(), ok ? tr("Through the VPN")
+            : tr("No confirmed VPN route")));
+        if (ok && !routed.contains(server)) {
+            routed.append(server);
+        }
+    }
+    if (routed.isEmpty()) {
+        setResult(VpnDns, tr("No VPN route to the DNS servers. Check the tunnel routes."));
+        return;
+    }
+    m_siteQueried = targets.contains(m_site);
+    m_remaining = targets.size();
+    for (const auto& name : targets) {
+        lookupVpnDns(name, routed);
+    }
 }
 
 void ConnectionCheck::lookupSystem(const QUrl& endpoint, Stage stage, bool probe, int tunnel)
@@ -202,6 +266,22 @@ void ConnectionCheck::lookupSystem(const QUrl& endpoint, Stage stage, bool probe
         }
         const auto addresses = info.addresses();
         const bool ok = info.error() == QHostInfo::NoError && !addresses.isEmpty();
+        if (stage == SiteDns) {
+            m_systemOk = ok;
+        }
+        if (stage == SiteDns || !m_probingSite) {
+            QStringList routes;
+            for (const auto& address : addresses) {
+                if (address.protocol() == QAbstractSocket::IPv4Protocol) {
+                    m_systemIps.append(address.toString());
+                }
+                const int index = routeInterface(address);
+                routes.append(address.toString() + QStringLiteral(" (") + (index <= 0 ? tr("No route found")
+                    : index == tunnel ? tr("Through the VPN") : tr("Outside the VPN")) + QLatin1Char(')'));
+            }
+            m_details.append(tr("System lookup for %1 — %2").arg(endpoint.host(),
+                ok ? routes.join(QStringLiteral(", ")) : tr("Could not resolve the name")));
+        }
         setResult(stage, ok ? tr("Address found") : tr("Could not resolve the name"));
         if (!probe) {
             return;
@@ -218,6 +298,7 @@ void ConnectionCheck::lookupSystem(const QUrl& endpoint, Stage stage, bool probe
             throughVpn |= index > 0 && index == tunnel;
             outsideVpn |= index > 0 && index != tunnel;
         }
+        m_vpnRoute = throughVpn && !outsideVpn;
         setResult(Route, throughVpn && outsideVpn ? tr("Depends on the destination IP")
             : throughVpn ? tr("Through the VPN")
             : outsideVpn ? tr("Outside the VPN") : tr("No route found"));
@@ -228,20 +309,53 @@ void ConnectionCheck::lookupSystem(const QUrl& endpoint, Stage stage, bool probe
 
 void ConnectionCheck::lookupVpnDns(const QString& name, const QList<QHostAddress>& servers, int index)
 {
-    auto* lookup = new QDnsLookup(QDnsLookup::NS, name, servers.at(index), this);
-    m_dnsLookup = lookup;
+    auto* lookup = new QDnsLookup(QDnsLookup::A, name + QLatin1Char('.'), servers.at(index), this);
+    m_lookups.append(lookup);
     connect(lookup, &QDnsLookup::finished, this, [this, lookup, name, servers, index] {
-        m_dnsLookup = nullptr;
-        const auto error = lookup->error();
+        m_lookups.removeOne(lookup);
         lookup->deleteLater();
-        if (error == QDnsLookup::NoError || error == QDnsLookup::NotFoundError) {
-            setResult(VpnDns, tr("The DNS server responded"));
-        } else if (error == QDnsLookup::ServerFailureError || error == QDnsLookup::ServerRefusedError) {
-            setResult(VpnDns, tr("The DNS server rejected or could not answer the query"));
-        } else if (index + 1 < servers.size()) {
+        QStringList addresses;
+        QString status;
+        switch (lookup->error()) {
+        case QDnsLookup::NoError:
+            for (const auto& record : lookup->hostAddressRecords()) {
+                if (record.value().protocol() == QAbstractSocket::IPv4Protocol) {
+                    addresses.append(record.value().toString());
+                }
+            }
+            status = addresses.isEmpty() ? tr("No A record") : tr("A record found");
+            break;
+        case QDnsLookup::NotFoundError: status = tr("Name not found (NXDOMAIN)"); break;
+        case QDnsLookup::ServerRefusedError: status = tr("Query refused"); break;
+        case QDnsLookup::ServerFailureError: status = tr("DNS server failure"); break;
+        case QDnsLookup::OperationCancelledError:
+#if QT_VERSION >= QT_VERSION_CHECK(6, 8, 0)
+        case QDnsLookup::TimeoutError:
+#endif
+            status = tr("Timed out"); break;
+        default: status = tr("DNS query failed"); break;
+        }
+        m_details.append(tr("%1 → %2 (A) — %3").arg(servers.at(index).toString(), name,
+            addresses.isEmpty() ? status : addresses.join(QStringLiteral(", "))));
+        if (addresses.isEmpty() && index + 1 < servers.size()) {
             lookupVpnDns(name, servers, index + 1);
-        } else {
-            setResult(VpnDns, tr("The DNS servers could not answer"));
+            return;
+        }
+        if (!addresses.isEmpty()) {
+            ++m_answered;
+            if (name == m_site) {
+                m_siteAnswers = addresses;
+            }
+        }
+        m_dnsResults.insert(name, status);
+        if (--m_remaining == 0) {
+            QString outcome = tr("A records found for %1 of %2 domains").arg(m_answered).arg(m_dnsResults.size());
+            if (m_siteQueried) {
+                outcome += QStringLiteral(". ") + tr("Selected site — %1").arg(m_dnsResults.value(m_site));
+            } else if (m_probingSite) {
+                outcome += QStringLiteral(". ") + tr("Selected site outside the VPN zones");
+            }
+            setResult(VpnDns, outcome);
         }
     });
     QTimer::singleShot(4000, lookup, [lookup] { lookup->abort(); });
@@ -259,18 +373,28 @@ void ConnectionCheck::probeEndpoint(QUrl endpoint)
     request.setAttribute(QNetworkRequest::CookieSaveControlAttribute, QNetworkRequest::Manual);
     request.setAttribute(QNetworkRequest::AuthenticationReuseAttribute, QNetworkRequest::Manual);
     request.setTransferTimeout(8000);
+    QElapsedTimer elapsed;
+    elapsed.start();
     auto* reply = m_network->head(request);
     m_reply = reply;
-    connect(reply, &QNetworkReply::finished, this, [this, reply] {
+    connect(reply, &QNetworkReply::finished, this, [this, reply, elapsed] {
         m_reply = nullptr;
         const int status = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
+        m_http = status;
         const auto error = reply->error();
         reply->deleteLater();
         if (status > 0) {
-            setResult(Web, tr("Server replied with HTTP %1").arg(status));
+            const QString transport = reply->url().scheme() == QStringLiteral("https")
+                ? tr("TCP and TLS established") : tr("TCP established, no TLS");
+            setResult(Web, tr("%1. HTTP %2 in %3 ms").arg(transport).arg(status).arg(elapsed.elapsed()));
         } else {
-            setResult(Web, error == QNetworkReply::SslHandshakeFailedError ? tr("TLS handshake failed")
-                                                                          : tr("Could not reach the server"));
+            switch (error) {
+            case QNetworkReply::ConnectionRefusedError: setResult(Web, tr("TCP connection refused")); break;
+            case QNetworkReply::SslHandshakeFailedError: setResult(Web, tr("TLS handshake failed")); break;
+            case QNetworkReply::TimeoutError:
+            case QNetworkReply::OperationCanceledError: setResult(Web, tr("Timed out")); break;
+            default: setResult(Web, tr("Could not reach the server")); break;
+            }
         }
     });
 }
@@ -293,12 +417,12 @@ void ConnectionCheck::stopProbes()
         QHostInfo::abortHostLookup(id);
     }
     m_hostLookups.clear();
-    if (m_dnsLookup) {
-        disconnect(m_dnsLookup, nullptr, this, nullptr);
-        m_dnsLookup->abort();
-        m_dnsLookup->deleteLater();
-        m_dnsLookup = nullptr;
+    for (auto* lookup : m_lookups) {
+        disconnect(lookup, nullptr, this, nullptr);
+        lookup->abort();
+        lookup->deleteLater();
     }
+    m_lookups.clear();
     if (m_reply) {
         disconnect(m_reply, nullptr, this, nullptr);
         m_reply->abort();
@@ -315,6 +439,11 @@ void ConnectionCheck::cancel()
     emit changed();
 }
 
+QString ConnectionCheck::details() const
+{
+    return m_results.isEmpty() ? QString() : m_details.join(QLatin1Char('\n'));
+}
+
 QString ConnectionCheck::report() const
 {
     if (m_results.isEmpty()) {
@@ -324,9 +453,41 @@ QString ConnectionCheck::report() const
         m_probingSite ? tr("Route to the site") : tr("Route to the gateway"),
         m_probingSite ? tr("Direct HTTP(S) to the site") : tr("Direct HTTP(S) to the gateway")};
     QStringList lines;
+    if (!m_busy) {
+        QString summary;
+        if (!m_probingSite) {
+            summary = m_http > 0
+                ? tr("The gateway responded. Its root page may return 404. Enter a site to check access.")
+                : tr("The gateway did not respond over HTTP. Check its address and connection.");
+        } else if (!m_systemOk) {
+            summary = !m_siteAnswers.isEmpty()
+                ? tr("VPN DNS returned an IP but the system did not. Check split DNS and local resolver settings.")
+                : tr("System lookup failed. Check the site name, VPN DNS and its route.");
+        } else if (m_http == 0) {
+            summary = tr("Name resolved but no HTTP reply. Check routing, TCP access and TLS.");
+        } else if (m_siteQueried && m_siteAnswers.isEmpty()) {
+            summary = tr("The site responded without a confirmed VPN DNS answer. The system may be using cache or hosts.");
+        } else if (m_vpnRoute) {
+            summary = tr("The site responded and its route goes through the VPN.");
+        } else {
+            summary = tr("The site responded. Check the route below before assuming VPN access.");
+        }
+        lines.append(summary);
+        if (m_probingSite && m_http >= 400) {
+            lines.append(tr("HTTP indicates an error at the root path. Check the actual page in a browser."));
+        }
+        if (!m_siteAnswers.isEmpty() && m_systemOk) {
+            const bool match = std::any_of(m_systemIps.cbegin(), m_systemIps.cend(),
+                [this](const QString& ip) { return m_siteAnswers.contains(ip); });
+            lines.append(match ? tr("System and VPN DNS share an IPv4 address.")
+                : tr("No common IPv4 address. Check local overrides and DNS rotation."));
+        }
+        lines.append(QString());
+    }
     for (int i = 0; i < labels.size(); ++i) {
         lines.append(labels.at(i) + QStringLiteral(" — ")
             + (m_results.at(i).isEmpty() ? tr("Checking…") : m_results.at(i)));
     }
+    lines.append(tr("HTTP checks only the root path (HEAD /), without signing in."));
     return lines.join(QLatin1Char('\n'));
 }

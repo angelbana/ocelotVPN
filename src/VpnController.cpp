@@ -343,6 +343,11 @@ void VpnController::repairDns()
     cleanupNrptRules(true);
 }
 
+QObject* VpnController::manualDns() const
+{
+    return m_dnsCache->manual();
+}
+
 bool VpnController::dnsCacheEnabled() const
 {
     return m_dnsCache->enabled();
@@ -1383,9 +1388,9 @@ void VpnController::setStatus(int status)
 
             switch (status) {
             case StatusConnected: {
-                m_dnsCache->start(m_dnsCacheConnection, m_searchDomains, m_dns);
                 m_warnedSessionExpiry = false;
                 m_tunnelInterface = ConnectionCheck::tunnelInterface(m_ip, m_ip6);
+                m_dnsCache->start(m_dnsCacheConnection, m_searchDomains, m_dns, m_tunnelInterface);
                 m_dnsRouteThroughTunnel = ConnectionCheck::hasTunnelDnsRoute(m_dns, m_tunnelInterface);
                 m_networkAddresses = ConnectionCheck::networkAddresses(m_tunnelInterface);
                 m_lastNetworkSample = QDateTime::currentSecsSinceEpoch();
@@ -1438,11 +1443,13 @@ void VpnController::setStatus(int status)
             }
 
             case StatusDisconnecting:
+                m_connectionCheck->cancel();
                 m_networkChangeTimer->stop();
                 m_dnsCache->stop();
                 break;
 
             case StatusDisconnected: {
+                m_connectionCheck->cancel();
                 m_networkChangeTimer->stop();
                 m_dnsCache->stop();
                 m_dnsCacheConnection.clear();
@@ -1596,6 +1603,11 @@ QString VpnController::connectionReport() const
     return report.isEmpty() ? QString() : tr("Ocelot %1").arg(appVersion()) + QStringLiteral("\n\n") + report;
 }
 
+QString VpnController::connectionDetails() const
+{
+    return m_connectionCheck->details();
+}
+
 QString VpnController::defaultCheckSite() const
 {
     const auto links = workLinks();
@@ -1614,9 +1626,16 @@ bool VpnController::checkConnection(const QString& address)
     if (gateway.isEmpty() || (!address.trimmed().isEmpty() && site.isEmpty())) {
         return false;
     }
+    QStringList names;
+    if (connected) {
+        names = m_dnsCache->manual()->names();
+        for (const auto& link : workLinks()) {
+            names.append(QUrl(link.toMap().value(QStringLiteral("url")).toString()).host());
+        }
+    }
     m_connectionCheck->start(gateway, site, connected ? m_dns : QString(),
         connected ? m_searchDomains : QString(),
-        connected ? ConnectionCheck::tunnelInterface(m_ip, m_ip6) : 0);
+        connected ? ConnectionCheck::tunnelInterface(m_ip, m_ip6) : 0, names);
     return true;
 }
 

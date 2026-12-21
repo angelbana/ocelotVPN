@@ -156,7 +156,6 @@ function Update-DnsFallback($Request, [string]$Owner, [string]$HostsPath) {
         $address = $null
         if ([Net.IPAddress]::TryParse([string]$_, [ref]$address)) { $address.ToString() }
     } | Select-Object -Unique)
-    if (!$servers.Count) { throw 'The VPN has no DNS servers.' }
     $scope = ($zones -join ',') + '|' + (($servers | Sort-Object) -join ',')
     $now = [DateTimeOffset]::UtcNow.ToUnixTimeSeconds()
     $records = @{}
@@ -178,6 +177,26 @@ function Update-DnsFallback($Request, [string]$Owner, [string]$HostsPath) {
             }
         }
     }
+    # Manual entries are stored separately and never learned as DNS answers.
+    $manual = @{}
+    if ($Request.PSObject.Properties['Manual']) {
+        foreach ($entry in $Request.Manual) {
+            $name = Get-DnsCacheName $entry.Name
+            $ip = $null
+            if ($name -and (Test-DnsCacheZone $name $zones) -and
+                [Net.IPAddress]::TryParse([string]$entry.Address, [ref]$ip) -and
+                $ip.AddressFamily -eq [Net.Sockets.AddressFamily]::InterNetwork -and
+                $ip.ToString() -ceq $entry.Address) {
+                $manual[$name] = [pscustomobject]@{ Name=$name; Address=$ip.ToString() }
+            }
+        }
+    }
+    if (!$servers.Count) {
+        $ownerParts = $Owner -split '-'
+        if (!(Test-DnsCacheOwner ([int]$ownerParts[0]) ([long]$ownerParts[1]))) { return }
+        $count = Set-DnsCacheHosts $HostsPath $Owner @($manual.Values | Sort-Object Name)
+        return @{ Attempts=@{}; Names=0; Fallback=$count; Failures=0 }
+    }
     $seen = @{}
     foreach ($candidate in @(Get-DnsClientCache)) {
         if ($candidate.Status -ne 0 -or $candidate.Type -notin @(1, 5, 28)) { continue }
@@ -188,6 +207,7 @@ function Update-DnsFallback($Request, [string]$Owner, [string]$HostsPath) {
     }
     foreach ($record in $records.Values) { $seen[$record.Name] = $true }
     $targets = @(foreach ($name in $seen.Keys) {
+        if ($manual.ContainsKey($name)) { continue }
         foreach ($type in @('A', 'AAAA')) {
             $key = $name + '|' + $type
             $record = $records[$key]
@@ -241,8 +261,8 @@ function Update-DnsFallback($Request, [string]$Owner, [string]$HostsPath) {
     $json = @{ Scope=$scope; Records=$saved } | ConvertTo-Json -Depth 6 -Compress
     $null = [IO.Directory]::CreateDirectory([IO.Path]::GetDirectoryName($Request.CachePath))
     Write-DnsCacheFile $Request.CachePath ([Text.Encoding]::UTF8.GetBytes($json))
-    $overrides = @(foreach ($record in $saved) {
-        if ($record.Fallback) {
+    $overrides = @($manual.Values) + @(foreach ($record in $saved) {
+        if ($record.Fallback -and !$manual.ContainsKey($record.Name)) {
             foreach ($ip in $record.Addresses) { [pscustomobject]@{ Name=$record.Name; Address=$ip } }
         }
     })

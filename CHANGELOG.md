@@ -3,6 +3,14 @@ History of user-visible changes.
 Ocelot grew out of openconnect-gui. That project's own history stays with it
 upstream; this file begins with the first Ocelot release.
 
+## 1.1.7 - 2026-12-21
+
+- Windows users can save manual domain and IPv4 pairs for a VPN profile, check
+  the route and HTTPS certificate without DNS, and copy verified pairs.
+- Connection checks query A records for the selected site and corporate names
+  in work links and manual entries. The report compares system and VPN DNS
+  answers and explains routing, TLS and HTTP results. IP details stay local.
+
 ## 1.1.6 - 2026-12-07
 
 - Checks name resolution, the system route and a direct HTTP(S) response from

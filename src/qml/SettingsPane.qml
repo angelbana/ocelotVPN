@@ -80,6 +80,11 @@ Item {
         color: Theme.line
     }
 
+    ManualDnsDialog {
+        id: manualEditor
+        backend: controller
+    }
+
     AppDialog {
         id: forgetPasswordsDialog
 
@@ -605,6 +610,21 @@ Item {
 
                 SettingRow {
                     visible: root.onWindows
+                    label: qsTr("Manual addresses")
+                    hint: controller.manualDns.ready
+                        ? qsTr("Edit and share addresses for this VPN profile. Manual entries take priority while the cache is on.")
+                        : qsTr("Connect to a VPN with DNS zones to edit addresses.")
+
+                    AppButton {
+                        compact: true
+                        text: qsTr("Manage")
+                        enabled: controller.manualDns.ready
+                        onClicked: manualEditor.open()
+                    }
+                }
+
+                SettingRow {
+                    visible: root.onWindows
                     label: qsTr("Saved DNS addresses")
                     hint: controller.dnsCacheBusy ? qsTr("Working…")
                         : controller.dnsCacheStatus !== "" ? controller.dnsCacheStatus
@@ -623,7 +643,7 @@ Item {
                         GhostButton {
                             Layout.alignment: Qt.AlignRight
                             glyph: "trash"
-                            text: qsTr("Clear cache")
+                            text: qsTr("Clear learned")
                             enabled: !controller.dnsCacheBusy && controller.currentProfile !== ""
                                 && (controller.status === 1 || controller.status === 3)
                             onClicked: controller.clearDnsCache()

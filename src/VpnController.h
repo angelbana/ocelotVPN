@@ -75,6 +75,8 @@ class VpnController : public QObject {
     Q_PROPERTY(QString sessionExpiry READ sessionExpiry NOTIFY tunnelChanged)
     Q_PROPERTY(QVariantList workLinks READ workLinks NOTIFY workLinksChanged)
     Q_PROPERTY(QString connectionReport READ connectionReport NOTIFY connectionCheckChanged)
+    Q_PROPERTY(QString connectionDetails READ connectionDetails NOTIFY connectionCheckChanged)
+    QString connectionDetails() const;
     Q_PROPERTY(bool checkingConnection READ checkingConnection NOTIFY connectionCheckChanged)
 
     Q_PROPERTY(QString appVersion READ appVersion CONSTANT)
@@ -355,6 +357,8 @@ public:
     Q_PROPERTY(bool dnsCacheAvailable READ dnsCacheAvailable NOTIFY dnsCacheChanged)
     Q_PROPERTY(bool dnsCacheBusy READ dnsCacheBusy NOTIFY dnsCacheChanged)
     Q_PROPERTY(QString dnsCacheStatus READ dnsCacheStatus NOTIFY dnsCacheChanged)
+    Q_PROPERTY(QObject* manualDns READ manualDns CONSTANT)
+    QObject* manualDns() const;
     bool dnsCacheEnabled() const;
     void setDnsCacheEnabled(bool enabled);
     bool dnsCacheAvailable() const;

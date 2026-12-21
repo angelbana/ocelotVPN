@@ -15,6 +15,8 @@ set(${PROJECT_NAME}_SRCS
     cryptdata.cpp
     DnsCache.cpp
     DnsCache.h
+    ManualDns.h
+    ManualDns.cpp
     gtdb.cpp
     key.cpp
     keypair.cpp
@@ -53,6 +55,7 @@ set(${PROJECT_NAME}_QML
     qml/Card.qml
     qml/ChunkyButton.qml
     qml/ConnectionCheckDialog.qml
+    qml/ManualDnsDialog.qml
     qml/ConnectionPane.qml
     qml/DetailRow.qml
     qml/GhostButton.qml
@@ -267,6 +270,18 @@ list(APPEND libSearchDirs ${QT_LIBRARY_DIR})
 if(MINGW)
     set(APPS "\${CMAKE_INSTALL_PREFIX}/${PROJECT_NAME}.exe")
     list(APPEND libSearchDirs ${CMAKE_RUNTIME_OUTPUT_DIRECTORY})
+
+    # Some MinGW versions of windeployqt copy the JPEG and network information
+    # plugins without their runtime libraries. Include them from this Qt prefix.
+    install(FILES
+        "${QT_LIBRARY_DIR}/libjpeg-8.dll"
+        "${QT_LIBRARY_DIR}/libgio-2.0-0.dll"
+        "${QT_LIBRARY_DIR}/libgobject-2.0-0.dll"
+        "${QT_LIBRARY_DIR}/libgmodule-2.0-0.dll"
+        DESTINATION .
+        COMPONENT App
+        OPTIONAL
+    )
 
     # Qt Platform Plugin
     install(FILES

@@ -1,5 +1,7 @@
 #pragma once
 
+#include "ManualDns.h"
+
 #include <QJsonObject>
 #include <QObject>
 #include <QStringList>
@@ -18,11 +20,12 @@ public:
 
     bool enabled() const { return m_enabled; }
     void setEnabled(bool enabled);
-    bool available() const { return !m_key.isEmpty() && !m_zones.isEmpty() && !m_servers.isEmpty(); }
+    bool available() const { return !m_key.isEmpty() && !m_zones.isEmpty() && (!m_servers.isEmpty() || m_manual->ready()); }
     bool busy() const { return m_job != nullptr; }
     QString status() const { return m_status; }
 
-    void start(const QString& profileKey, const QString& zones, const QString& servers);
+    void start(const QString& profileKey, const QString& zones, const QString& servers, int tunnel);
+    ManualDns* manual() const { return m_manual; }
     void stop();
     void refresh();
     void recheck();
@@ -44,6 +47,8 @@ private:
     void cancel();
     void removeOverrides();
 
+    ManualDns* m_manual;
+    bool m_refreshPending = false;
     QTimer m_timer;
     QTemporaryDir m_scriptDirectory;
     QProcess* m_job = nullptr;

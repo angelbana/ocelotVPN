@@ -1,12 +1,13 @@
 #pragma once
 
 #include <QObject>
+#include <QHostAddress>
+#include <QMap>
 #include <QTimer>
 #include <QUrl>
 #include <QStringList>
 
 class QDnsLookup;
-class QHostAddress;
 class QNetworkAccessManager;
 class QNetworkReply;
 
@@ -19,10 +20,13 @@ public:
     ~ConnectionCheck() override;
 
     void start(const QUrl& gateway, const QUrl& site, const QString& dns, const QString& zones,
-        int tunnelInterface);
+        int tunnelInterface, const QStringList& savedNames = {});
     void cancel();
     bool busy() const { return m_busy; }
     QString report() const;
+    QString details() const;
+    static bool inZone(const QString& name, const QStringList& zones);
+    static bool viaTunnel(const QHostAddress& address, int tunnel);
 
     static int tunnelInterface(const QString& ip, const QString& ip6);
     static QStringList networkAddresses(int excludedInterface);
@@ -42,7 +46,18 @@ private:
 
     QNetworkAccessManager* m_network;
     QNetworkReply* m_reply = nullptr;
-    QDnsLookup* m_dnsLookup = nullptr;
+    QList<QDnsLookup*> m_lookups;
+    QStringList m_details;
+    QString m_site;
+    QStringList m_systemIps;
+    QStringList m_siteAnswers;
+    QMap<QString, QString> m_dnsResults;
+    int m_remaining = 0;
+    int m_answered = 0;
+    int m_http = 0;
+    bool m_systemOk = false;
+    bool m_vpnRoute = false;
+    bool m_siteQueried = false;
     QList<int> m_hostLookups;
     QTimer m_deadline;
     QStringList m_results;

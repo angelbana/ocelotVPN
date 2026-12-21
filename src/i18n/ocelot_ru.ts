@@ -1785,6 +1785,26 @@
         <source>Downloads and verifies new versions automatically. Installation starts after your confirmation and may ask for administrator rights.</source>
         <translation>Автоматически скачивает и проверяет новые версии. Установка начинается после вашего подтверждения и может запросить права администратора.</translation>
     </message>
+    <message>
+        <source>Manual addresses</source>
+        <translation>Ручные записи</translation>
+    </message>
+    <message>
+        <source>Edit and share addresses for this VPN profile. Manual entries take priority while the cache is on.</source>
+        <translation>Добавляйте адреса для этого профиля и делитесь ими. При включённом кэше ручные записи имеют приоритет.</translation>
+    </message>
+    <message>
+        <source>Connect to a VPN with DNS zones to edit addresses.</source>
+        <translation>Для изменения записей подключитесь к VPN с зонами DNS.</translation>
+    </message>
+    <message>
+        <source>Manage</source>
+        <translation>Изменить</translation>
+    </message>
+    <message>
+        <source>Clear learned</source>
+        <translation>Очистить записи DNS</translation>
+    </message>
 </context>
 <context>
     <name>Theme</name>
@@ -2620,6 +2640,10 @@
         <source>Could not remove Ocelot's entries from the Windows hosts file.</source>
         <translation>Не удалось удалить записи Ocelot из файла hosts Windows.</translation>
     </message>
+    <message>
+        <source>Learned: %1. Manual: %2. Active in hosts: %3. DNS errors: %4.</source>
+        <translation>Из DNS — %1. Вручную — %2. В hosts активно — %3. Ошибок DNS — %4.</translation>
+    </message>
 </context>
 <context>
     <name>ConnectionCheck</name>
@@ -2723,6 +2747,142 @@
         <source>Checking…</source>
         <translation>Проверяется…</translation>
     </message>
+    <message>
+        <source>No DNS server supplied by the VPN</source>
+        <translation>VPN не передал DNS-сервер</translation>
+    </message>
+    <message>
+        <source>Skipped. Enter a domain in a VPN zone or add a work link.</source>
+        <translation>Пропущено. Укажите домен из зоны VPN или добавьте рабочую ссылку.</translation>
+    </message>
+    <message>
+        <source>DNS %1 — %2</source>
+        <translation>DNS %1 — %2</translation>
+    </message>
+    <message>
+        <source>No confirmed VPN route</source>
+        <translation>Маршрут через VPN не подтверждён</translation>
+    </message>
+    <message>
+        <source>No VPN route to the DNS servers. Check the tunnel routes.</source>
+        <translation>Нет маршрута к DNS-серверам через VPN. Проверьте маршруты туннеля.</translation>
+    </message>
+    <message>
+        <source>System lookup for %1 — %2</source>
+        <translation>Системный запрос для %1 — %2</translation>
+    </message>
+    <message>
+        <source>No A record</source>
+        <translation>Нет A-записи</translation>
+    </message>
+    <message>
+        <source>A record found</source>
+        <translation>A-запись получена</translation>
+    </message>
+    <message>
+        <source>Name not found (NXDOMAIN)</source>
+        <translation>Имя не найдено (NXDOMAIN)</translation>
+    </message>
+    <message>
+        <source>Query refused</source>
+        <translation>Сервер отклонил запрос</translation>
+    </message>
+    <message>
+        <source>DNS server failure</source>
+        <translation>Ошибка DNS-сервера</translation>
+    </message>
+    <message>
+        <source>DNS query failed</source>
+        <translation>Ошибка DNS-запроса</translation>
+    </message>
+    <message>
+        <source>%1 → %2 (A) — %3</source>
+        <translation>%1 → %2 (A) — %3</translation>
+    </message>
+    <message>
+        <source>A records found for %1 of %2 domains</source>
+        <translation>A-записи получены для %1 из %2 доменов</translation>
+    </message>
+    <message>
+        <source>Selected site — %1</source>
+        <translation>Выбранный сайт — %1</translation>
+    </message>
+    <message>
+        <source>Selected site outside the VPN zones</source>
+        <translation>Выбранный сайт вне зон VPN</translation>
+    </message>
+    <message>
+        <source>Only the gateway was tested over HTTP. Enter a site to check access.</source>
+        <translation>По HTTP проверен только шлюз. Укажите сайт для проверки доступа.</translation>
+    </message>
+    <message>
+        <source>VPN DNS returned an IP but the system did not. Check split DNS and local resolver settings.</source>
+        <translation>DNS туннеля вернул IP, но система не получила адрес. Проверьте раздельный DNS и настройки системы.</translation>
+    </message>
+    <message>
+        <source>System lookup failed. Check the site name, VPN DNS and its route.</source>
+        <translation>Система не получила адрес. Проверьте имя сайта, DNS туннеля и маршрут к нему.</translation>
+    </message>
+    <message>
+        <source>Name resolved but no HTTP reply. Check routing, TCP access and TLS.</source>
+        <translation>Адрес найден, но ответа HTTP нет. Проверьте маршрут, доступ по TCP и TLS.</translation>
+    </message>
+    <message>
+        <source>The site responded without a confirmed VPN DNS answer. The system may be using cache or hosts.</source>
+        <translation>Сайт ответил без подтверждённого ответа DNS туннеля. Возможно, система использует кэш или hosts.</translation>
+    </message>
+    <message>
+        <source>The site responded and its route goes through the VPN.</source>
+        <translation>Сайт ответил. Маршрут проходит через VPN.</translation>
+    </message>
+    <message>
+        <source>The site responded. Check the route below before assuming VPN access.</source>
+        <translation>Сайт ответил. Проверьте ниже, через какую сеть идёт трафик.</translation>
+    </message>
+    <message>
+        <source>System and VPN DNS share an IPv4 address.</source>
+        <translation>У системы и DNS туннеля есть общий IPv4-адрес.</translation>
+    </message>
+    <message>
+        <source>No common IPv4 address. Check local overrides and DNS rotation.</source>
+        <translation>Нет общего IPv4-адреса. Проверьте локальные записи и ротацию адресов DNS.</translation>
+    </message>
+    <message>
+        <source>HTTP checks only the root path (HEAD /), without signing in.</source>
+        <translation>HTTP проверяет только корень сайта (HEAD /) без входа в аккаунт.</translation>
+    </message>
+    <message>
+        <source>Only the first 32 matching domains are checked.</source>
+        <translation>Проверяются только первые 32 домена из зон VPN.</translation>
+    </message>
+    <message>
+        <source>TCP and TLS established</source>
+        <translation>TCP и TLS установлены</translation>
+    </message>
+    <message>
+        <source>TCP established, no TLS</source>
+        <translation>TCP установлен без TLS</translation>
+    </message>
+    <message>
+        <source>%1. HTTP %2 in %3 ms</source>
+        <translation>%1. HTTP %2 за %3 мс</translation>
+    </message>
+    <message>
+        <source>TCP connection refused</source>
+        <translation>TCP-соединение отклонено</translation>
+    </message>
+    <message>
+        <source>The gateway responded. Its root page may return 404. Enter a site to check access.</source>
+        <translation>Шлюз ответил. Код 404 на корневой странице возможен. Укажите сайт для проверки доступа.</translation>
+    </message>
+    <message>
+        <source>The gateway did not respond over HTTP. Check its address and connection.</source>
+        <translation>Шлюз не ответил по HTTP. Проверьте адрес и подключение.</translation>
+    </message>
+    <message>
+        <source>HTTP indicates an error at the root path. Check the actual page in a browser.</source>
+        <translation>Ошибка HTTP для корня сайта. Проверьте нужную страницу в браузере.</translation>
+    </message>
 </context>
 <context>
     <name>ConnectionCheckDialog</name>
@@ -2753,6 +2913,136 @@
     <message>
         <source>Copy report</source>
         <translation>Скопировать отчёт</translation>
+    </message>
+    <message>
+        <source>Details contain private addresses. The copied report omits them.</source>
+        <translation>Подробности содержат внутренние адреса. В копию отчёта они не попадут.</translation>
+    </message>
+    <message>
+        <source>Hide IPs</source>
+        <translation>Скрыть IP</translation>
+    </message>
+    <message>
+        <source>Show IPs</source>
+        <translation>Показать IP</translation>
+    </message>
+</context>
+<context>
+    <name>ManualDns</name>
+    <message>
+        <source>Cannot load this list. Check the VPN zones before replacing it.</source>
+        <translation>Не удалось прочитать список. Проверьте зоны VPN перед заменой.</translation>
+    </message>
+    <message>
+        <source>The list is too long.</source>
+        <translation>Слишком длинный список.</translation>
+    </message>
+    <message>
+        <source>Line %1: enter a domain and a valid IPv4 address.</source>
+        <translation>Строка %1 — укажите домен и корректный IPv4-адрес.</translation>
+    </message>
+    <message>
+        <source>Line %1: domain outside this VPN&apos;s DNS zones.</source>
+        <translation>Строка %1 — домен вне зон DNS этого VPN.</translation>
+    </message>
+    <message>
+        <source>Line %1: use up to 16 different domains, once each.</source>
+        <translation>Строка %1 — допускается до 16 разных доменов без повторов.</translation>
+    </message>
+    <message>
+        <source>Connect to the VPN and enter at least one address.</source>
+        <translation>Подключите VPN и введите хотя бы один адрес.</translation>
+    </message>
+    <message>
+        <source>%1 — no route through this VPN.</source>
+        <translation>%1 — нет маршрута через этот VPN.</translation>
+    </message>
+    <message>
+        <source>TLS or certificate failed</source>
+        <translation>Ошибка TLS или сертификата</translation>
+    </message>
+    <message>
+        <source>TCP connection failed</source>
+        <translation>Ошибка подключения по TCP</translation>
+    </message>
+    <message>
+        <source>Timed out</source>
+        <translation>Время ожидания истекло</translation>
+    </message>
+    <message>
+        <source>VPN route and TLS on port 443 verified</source>
+        <translation>Маршрут через VPN и TLS на порту 443 подтверждены</translation>
+    </message>
+    <message>
+        <source>Route changed</source>
+        <translation>Маршрут изменился</translation>
+    </message>
+    <message>
+        <source>Verify all new or changed addresses before saving.</source>
+        <translation>Перед сохранением проверьте все новые и изменённые адреса.</translation>
+    </message>
+    <message>
+        <source>Could not save manual addresses.</source>
+        <translation>Не удалось сохранить ручные записи.</translation>
+    </message>
+    <message>
+        <source>Saved to this profile. See the cache status for active entries.</source>
+        <translation>Сохранено в профиле. Число активных записей показано в настройках кэша.</translation>
+    </message>
+</context>
+<context>
+    <name>ManualDnsDialog</name>
+    <message>
+        <source>Manual addresses</source>
+        <translation>Ручные записи</translation>
+    </message>
+    <message>
+        <source>One domain and IPv4 per line, up to 16. Paste a list or edit it here. Remove a line and save to delete it.</source>
+        <translation>Домен и IPv4 через пробел, до 16 строк. Вставьте список или измените его здесь. Чтобы удалить запись, уберите строку и сохраните.</translation>
+    </message>
+    <message>
+        <source>These overrides apply only while this VPN is connected.</source>
+        <translation>Записи действуют только при подключении к этому VPN.</translation>
+    </message>
+    <message>
+        <source>The cache is off. Enable it in Settings to apply saved addresses.</source>
+        <translation>Кэш выключен. Включите его в настройках, чтобы применить записи.</translation>
+    </message>
+    <message>
+        <source>Domain and IPv4 address</source>
+        <translation>Домен и IPv4-адрес</translation>
+    </message>
+    <message>
+        <source>Verify checks the VPN route and the HTTPS certificate for each name without DNS. Share only with trusted colleagues.</source>
+        <translation>Проверка маршрута и сертификата HTTPS для каждого домена работает без DNS. Делитесь адресами только с доверенными коллегами.</translation>
+    </message>
+    <message>
+        <source>Checking…</source>
+        <translation>Проверяем…</translation>
+    </message>
+    <message>
+        <source>Verify</source>
+        <translation>Проверить</translation>
+    </message>
+    <message>
+        <source>Copied</source>
+        <translation>Скопировано</translation>
+    </message>
+    <message>
+        <source>Copy verified</source>
+        <translation>Копировать проверенные</translation>
+    </message>
+    <message>
+        <source>Close</source>
+        <translation>Закрыть</translation>
+    </message>
+    <message>
+        <source>Remove all</source>
+        <translation>Удалить все</translation>
+    </message>
+    <message>
+        <source>Save</source>
+        <translation>Сохранить</translation>
     </message>
 </context>
 </TS>

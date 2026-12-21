@@ -40,7 +40,15 @@ void sendRequest(QProcess* process, const QJsonObject& input)
 
 DnsCache::DnsCache(QObject* parent)
     : QObject(parent)
+    , m_manual(new ManualDns(this))
 {
+    connect(m_manual, &ManualDns::savedChanged, this, [this] {
+        if (busy()) {
+            m_refreshPending = true;
+        } else {
+            refresh();
+        }
+    });
 #ifdef Q_OS_WIN
     m_enabled = OcSettings().value(QStringLiteral("Settings/reserveDnsCache"), false).toBool();
     m_timer.setInterval(RefreshIntervalMs);
@@ -98,7 +106,7 @@ void DnsCache::setEnabled(bool enabled)
 #endif
 }
 
-void DnsCache::start(const QString& key, const QString& zones, const QString& servers)
+void DnsCache::start(const QString& key, const QString& zones, const QString& servers, int tunnel)
 {
 #ifdef Q_OS_WIN
     stop();
@@ -114,6 +122,9 @@ void DnsCache::start(const QString& key, const QString& zones, const QString& se
     }
     m_zones.removeAll(QString());
     m_servers = servers.split(QRegularExpression(QStringLiteral("[,;\\s]+")), Qt::SkipEmptyParts);
+    if (!m_key.isEmpty()) {
+        m_manual->open(cachePath(m_key) + QStringLiteral(".manual"), m_zones, tunnel);
+    }
     if (enabled() && available()) {
         m_timer.start();
         update(false);
@@ -123,11 +134,14 @@ void DnsCache::start(const QString& key, const QString& zones, const QString& se
     Q_UNUSED(key)
     Q_UNUSED(zones)
     Q_UNUSED(servers)
+    Q_UNUSED(tunnel)
 #endif
 }
 
 void DnsCache::stop()
 {
+    m_manual->close();
+    m_refreshPending = false;
     m_timer.stop();
     cancel();
     removeOverrides();
@@ -169,6 +183,7 @@ void DnsCache::update(bool manual, bool force)
         return;
     }
     QJsonObject input = request(QStringLiteral("Refresh"), m_key);
+    input.insert(QStringLiteral("Manual"), m_manual->overrides());
     input.insert(QStringLiteral("Zones"), QJsonArray::fromStringList(m_zones));
     input.insert(QStringLiteral("Servers"), QJsonArray::fromStringList(m_servers));
     input.insert(QStringLiteral("Attempts"), m_attempts);
@@ -264,19 +279,24 @@ void DnsCache::finish(QProcess* process, const QString& action, bool manual, boo
         for (auto it = attempts.begin(); it != attempts.end(); ++it) {
             m_attempts.insert(it.key(), it.value());
         }
-        m_status = output.value(QStringLiteral("Failures")).toInt() > 0
-            ? tr("Saved names: %1. Using cached addresses for %2.")
-                .arg(output.value(QStringLiteral("Names")).toInt())
-                .arg(output.value(QStringLiteral("Fallback")).toInt())
-            : tr("Saved names: %1.").arg(output.value(QStringLiteral("Names")).toInt());
+        m_status = tr("Learned: %1. Manual: %2. Active in hosts: %3. DNS errors: %4.")
+            .arg(output.value(QStringLiteral("Names")).toInt())
+            .arg(m_manual->names().size())
+            .arg(output.value(QStringLiteral("Fallback")).toInt())
+            .arg(output.value(QStringLiteral("Failures")).toInt());
         m_hostsMayHaveChanged = output.value(QStringLiteral("Fallback")).toInt() > 0;
     } else if (action.startsWith(QStringLiteral("Clear"))) {
         m_hostsMayHaveChanged = false;
         m_status = tr("The DNS cache was cleared.");
+        m_refreshPending = !m_manual->names().isEmpty();
     } else if (action == QStringLiteral("Cleanup")) {
         m_hostsMayHaveChanged = false;
     }
     emit changed();
+    if (m_refreshPending) {
+        m_refreshPending = false;
+        refresh();
+    }
 }
 
 void DnsCache::cancel()

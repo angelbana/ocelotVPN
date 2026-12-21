@@ -16,7 +16,7 @@
           pkgs = nixpkgs.legacyPackages.${system};
           ocelot = pkgs.stdenv.mkDerivation {
             pname = "ocelot";
-            version = "1.1.6";
+            version = "1.1.7";
             src = pkgs.lib.cleanSource self.outPath;
 
             nativeBuildInputs = [

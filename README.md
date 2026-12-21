@@ -54,6 +54,27 @@ Night, day and ocelot: they change the colours and nothing else, the layout is
 the same in all three. The interface speaks English and Russian, follows
 Windows by default, and switches without a restart.
 
+### VPN addresses and diagnostics
+
+On Windows, connect to a profile that supplies DNS zones. Under **Settings →
+Manual addresses → Manage**, paste up to 16 lines such as
+`portal.corp.example 10.0.0.10`. **Verify** checks the VPN route and the
+HTTPS certificate for each name at that IP on port 443 without DNS. Verify
+new or changed entries before saving. **Copy verified** copies just the
+successful pairs. Share only with trusted colleagues. Recipients paste and
+verify the list in the same editor.
+
+Enable **Corporate DNS cache** to apply entries. Manual entries persist
+until edited or removed. They take priority over automatic DNS while the
+profile is connected, even when DNS is working. Ocelot respects existing
+hosts entries and removes its temporary entries on disconnect.
+
+**Check connection** compares system and VPN DNS results and checks the
+route and a direct HEAD / request without signing in. The VPN DNS check
+looks up A records for the selected site and in-zone work links and manual
+entries, up to 32 names. **Show IPs** displays local details. **Copy report**
+omits addresses and domain names.
+
 ### Security
 
 Because the audience is not technical, security decisions are not handed to
