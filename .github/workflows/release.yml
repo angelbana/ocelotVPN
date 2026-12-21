@@ -111,8 +111,6 @@ jobs:
             mingw-w64-x86_64-cmake
             mingw-w64-x86_64-pkgconf
             mingw-w64-x86_64-qt6-base
-            mingw-w64-x86_64-qt6-declarative
-            mingw-w64-x86_64-qt6-tools
             mingw-w64-x86_64-nsis
 
       # Use signed archives for dependencies unavailable or incompatible in the
@@ -130,6 +128,21 @@ jobs:
               pacman --noconfirm --needed -U "$package"
           }
 
+          # MINGW64 dropped these modules from its index. Keep the Qt minor
+          # version in sync with qt6-base, including on rebuilds of older tags.
+          if pacman -Si mingw-w64-x86_64-qt6-{declarative,tools} >/dev/null 2>&1; then
+              pacman --noconfirm --needed -S mingw-w64-x86_64-qt6-{declarative,tools}
+          else
+              case "$(pacman -Q mingw-w64-x86_64-qt6-base)" in
+                  'mingw-w64-x86_64-qt6-base 6.12.'*) ;;
+                  *) echo 'Review archived modules for this Qt version' >&2; exit 1 ;;
+              esac
+              install_archived_package mingw-w64-x86_64-qt6-declarative-6.12.1-1-any.pkg.tar.zst \
+                  198a5f4a5930d071818e1ef9ef38a98a4305ea3297e9abd5f9c6ce8c202477f0
+              install_archived_package mingw-w64-x86_64-qt6-tools-6.12.1-1-any.pkg.tar.zst \
+                  cc79ec452a7b17dbf0cb443d9856107304592e4a7a1719fab253f0b924a4ae9b
+          fi
+
           if ! pacman -Si mingw-w64-x86_64-stoken >/dev/null 2>&1; then
               install_archived_package mingw-w64-x86_64-stoken-0.92-5-any.pkg.tar.zst \
                   037435bf9857cba142c0f826ad327a817ad41f4a0ccef97ec5de54934c358a8f
@@ -145,7 +158,18 @@ jobs:
       # The wintun workaround in vpninfo.cpp insists on exactly that version,
       # and master has already moved past it.
       - name: Build the dependencies
-        run: ./contrib/build_deps_mingw@msys2.sh
+        run: |
+          set -e
+          script=./contrib/build_deps_mingw@msys2.sh
+          # Older tags request libproxy from pacman although OpenConnect is
+          # configured --without-libproxy. Only omit those package list lines.
+          if grep -Fq 'mingw-w64-${BUILD_ARCH}-libproxy' "$script"; then
+              grep -Fq -- '--without-libproxy' "$script"
+              compat=$(mktemp ./contrib/build-deps.XXXXXXXX)
+              sed '/^    mingw-w64-${BUILD_ARCH}-libproxy/d' "$script" > "$compat"
+              script=$compat
+          fi
+          bash "$script"
 
       - name: Select the 64-bit installer target
         run: printf '\nTarget amd64-unicode\n' >> "$MINGW_PREFIX/etc/nsisconf.nsh"
